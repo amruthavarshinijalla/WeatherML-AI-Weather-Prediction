@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WeatherML — Intelligent Forecast</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:ital,wght@0,300;0,400;1,300&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --sky-deep: #0a0e1a;
+    --aurora-1: #00d4ff;
+    --aurora-2: #0090ff;
+    --aurora-3: #7b2fff;
+    --sun: #ffd560;
+    --warm: #ff8c42;
+    --text-primary: #e8f4fd;
+    --text-secondary: #7eb8d9;
+    --text-muted: #3d6080;
+    --glass: rgba(255,255,255,0.04);
+    --glass-border: rgba(255,255,255,0.09);
+    --card-glow: rgba(0,212,255,0.08);
+  }
+
+  html, body { min-height: 100vh; background: var(--sky-deep); font-family: 'DM Mono', monospace; color: var(--text-primary); overflow-x: hidden; }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background:
+      radial-gradient(ellipse 80% 50% at 20% -10%, rgba(0,144,255,0.18) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 40% at 80% 110%, rgba(123,47,255,0.15) 0%, transparent 60%),
+      linear-gradient(180deg, #050810 0%, #0a1628 50%, #050810 100%);
+    z-index: 0;
+    animation: skyShift 20s ease-in-out infinite alternate;
+  }
+  @keyframes skyShift { 0% { filter: hue-rotate(0deg); } 100% { filter: hue-rotate(15deg) brightness(1.1); } }
+
+  body::after {
+    content: ''; position: fixed; inset: 0;
+    background-image: radial-gradient(circle, rgba(255,255,255,0.8) 1px, transparent 1px), radial-gradient(circle, rgba(255,255,255,0.4) 1px, transparent 1px);
+    background-size: 200px 200px, 130px 130px;
+    background-position: 0 0, 70px 50px;
+    z-index: 0; opacity: 0.35;
+    animation: twinkle 8s ease-in-out infinite alternate;
+  }
+  @keyframes twinkle { 0% { opacity: 0.25; } 100% { opacity: 0.5; } }
+
+  .container { position: relative; z-index: 1; min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 48px 24px 80px; }
+
+  header { text-align: center; margin-bottom: 52px; animation: fadeDown 0.8s ease both; }
+  @keyframes fadeDown { from { opacity: 0; transform: translateY(-24px); } to { opacity: 1; transform: translateY(0); } }
+
+  .logo-tag { display: inline-block; font-size: 10px; letter-spacing: 4px; color: var(--aurora-1); border: 1px solid rgba(0,212,255,0.3); padding: 4px 14px; border-radius: 20px; margin-bottom: 20px; text-transform: uppercase; background: rgba(0,212,255,0.05); }
+
+  h1 { font-family: 'Syne', sans-serif; font-size: clamp(2.4rem, 7vw, 5rem); font-weight: 800; line-height: 1; letter-spacing: -2px; background: linear-gradient(135deg, #e8f4fd 0%, var(--aurora-1) 50%, var(--aurora-3) 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; margin-bottom: 12px; }
+
+  .subtitle { color: var(--text-secondary); font-size: 13px; letter-spacing: 1px; font-style: italic; }
+
+  .search-card { width: 100%; max-width: 680px; background: var(--glass); border: 1px solid var(--glass-border); border-radius: 24px; padding: 36px 40px; backdrop-filter: blur(20px); box-shadow: 0 0 60px rgba(0,144,255,0.08), inset 0 1px 0 rgba(255,255,255,0.06); animation: fadeUp 0.8s 0.2s ease both; margin-bottom: 40px; }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: translateY(0); } }
+
+  .input-group { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+  .field { flex: 1; min-width: 180px; display: flex; flex-direction: column; gap: 8px; }
+  label { font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--text-muted); }
+
+  input, select { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 14px 18px; font-family: 'DM Mono', monospace; font-size: 14px; color: var(--text-primary); outline: none; transition: border-color 0.3s, box-shadow 0.3s, background 0.3s; width: 100%; }
+  input::placeholder { color: var(--text-muted); }
+  input:focus, select:focus { border-color: var(--aurora-1); box-shadow: 0 0 0 3px rgba(0,212,255,0.12); background: rgba(0,212,255,0.04); }
+  select option { background: #0d1b3e; }
+
+  .btn-predict { background: linear-gradient(135deg, var(--aurora-2), var(--aurora-3)); border: none; border-radius: 12px; padding: 14px 32px; font-family: 'Syne', sans-serif; font-size: 14px; font-weight: 700; letter-spacing: 1px; color: white; cursor: pointer; transition: transform 0.2s, box-shadow 0.3s; white-space: nowrap; box-shadow: 0 4px 24px rgba(0,144,255,0.3); }
+  .btn-predict:hover { transform: translateY(-2px); box-shadow: 0 8px 32px rgba(0,144,255,0.45); }
+  .btn-predict:active { transform: translateY(0); }
+  .btn-predict:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+  .loader { display: none; text-align: center; padding: 40px; color: var(--aurora-1); font-size: 12px; letter-spacing: 2px; }
+  .loader.show { display: block; }
+  .loader-dots { display: flex; justify-content: center; gap: 8px; margin-bottom: 16px; }
+  .loader-dots span { width: 8px; height: 8px; background: var(--aurora-1); border-radius: 50%; animation: bounce 1.2s ease-in-out infinite; }
+  .loader-dots span:nth-child(2) { animation-delay: 0.2s; }
+  .loader-dots span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes bounce { 0%, 80%, 100% { transform: scale(0.8); opacity: 0.5; } 40% { transform: scale(1.2); opacity: 1; } }
+
+  .error-msg { display: none; background: rgba(255,80,80,0.08); border: 1px solid rgba(255,80,80,0.25); border-radius: 12px; padding: 16px 20px; color: #ff8080; font-size: 13px; margin-top: 16px; text-align: center; }
+  .error-msg.show { display: block; }
+
+  /* Flask status badge */
+  .server-status { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--text-muted); margin-bottom: 16px; }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #ff4444; }
+  .status-dot.online { background: #44ff88; box-shadow: 0 0 6px #44ff88; }
+
+  #result-panel { display: none; width: 100%; max-width: 900px; animation: fadeUp 0.6s ease both; }
+  #result-panel.show { display: block; }
+
+  .location-header { text-align: center; margin-bottom: 36px; }
+  .location-name { font-family: 'Syne', sans-serif; font-size: clamp(1.6rem, 5vw, 2.8rem); font-weight: 700; margin-bottom: 6px; }
+  .location-meta { color: var(--text-muted); font-size: 12px; letter-spacing: 1px; }
+
+  .weather-hero { background: var(--glass); border: 1px solid var(--glass-border); border-radius: 24px; padding: 44px; display: flex; align-items: center; gap: 48px; flex-wrap: wrap; backdrop-filter: blur(20px); box-shadow: 0 0 80px var(--card-glow), inset 0 1px 0 rgba(255,255,255,0.06); margin-bottom: 24px; position: relative; overflow: hidden; }
+  .weather-hero::before { content: ''; position: absolute; top: -80px; right: -80px; width: 300px; height: 300px; border-radius: 50%; background: radial-gradient(circle, rgba(0,212,255,0.06) 0%, transparent 70%); pointer-events: none; }
+
+  .temp-display { flex: 0 0 auto; }
+  .weather-icon-large { font-size: 72px; line-height: 1; margin-bottom: 8px; animation: iconFloat 4s ease-in-out infinite; }
+  @keyframes iconFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+  .temperature { font-family: 'Syne', sans-serif; font-size: 5rem; font-weight: 800; line-height: 1; background: linear-gradient(135deg, #fff 40%, var(--aurora-1)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+  .temp-unit { font-size: 2rem; }
+  .weather-condition { font-family: 'Syne', sans-serif; font-size: 1.1rem; font-weight: 600; color: var(--aurora-1); margin-top: 8px; }
+
+  .weather-stats { flex: 1; min-width: 220px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .stat { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.07); border-radius: 16px; padding: 18px; transition: transform 0.2s, background 0.2s; }
+  .stat:hover { transform: translateY(-2px); background: rgba(0,212,255,0.05); }
+  .stat-label { font-size: 9px; letter-spacing: 2px; text-transform: uppercase; color: var(--text-muted); margin-bottom: 8px; }
+  .stat-value { font-family: 'Syne', sans-serif; font-size: 1.4rem; font-weight: 700; }
+  .stat-icon { font-size: 18px; margin-bottom: 6px; }
+
+  .section-title { font-family: 'Syne', sans-serif; font-size: 11px; letter-spacing: 3px; text-transform: uppercase; color: var(--text-muted); margin-bottom: 16px; padding-left: 4px; }
+
+  /* ML comparison panel */
+  .ml-compare { background: var(--glass); border: 1px solid rgba(123,47,255,0.25); border-radius: 20px; padding: 28px; margin-bottom: 24px; backdrop-filter: blur(20px); }
+  .ml-compare-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+  .ml-title { font-family: 'Syne', sans-serif; font-size: 1rem; font-weight: 700; color: var(--aurora-3); }
+  .ml-subtitle { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+  .confidence-bar { min-width: 160px; }
+  .confidence-label { font-size: 9px; letter-spacing: 2px; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px; }
+  .bar-track { height: 6px; background: rgba(255,255,255,0.08); border-radius: 4px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--aurora-2), var(--aurora-3)); transition: width 1.2s cubic-bezier(0.25,0.46,0.45,0.94); width: 0; }
+  .confidence-pct { font-family: 'Syne', sans-serif; font-size: 1.1rem; font-weight: 700; color: var(--aurora-1); margin-top: 4px; }
+
+  .compare-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+  .compare-item { background: rgba(255,255,255,0.03); border-radius: 12px; padding: 16px; text-align: center; }
+  .compare-label { font-size: 9px; letter-spacing: 2px; text-transform: uppercase; color: var(--text-muted); margin-bottom: 12px; }
+  .compare-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .compare-tag { font-size: 10px; color: var(--text-muted); }
+  .compare-val { font-family: 'Syne', sans-serif; font-size: 1rem; font-weight: 700; }
+  .live-val { color: var(--aurora-1); }
+  .ml-val { color: var(--aurora-3); }
+
+  .hourly-scroll { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 24px; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.1) transparent; }
+  .hourly-scroll::-webkit-scrollbar { height: 4px; }
+  .hourly-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 4px; }
+
+  .hour-card { flex: 0 0 auto; width: 88px; background: var(--glass); border: 1px solid var(--glass-border); border-radius: 16px; padding: 16px 12px; text-align: center; backdrop-filter: blur(10px); transition: background 0.25s, transform 0.25s, border-color 0.25s; }
+  .hour-card:hover { background: rgba(0,212,255,0.07); border-color: rgba(0,212,255,0.25); transform: translateY(-3px); }
+  .hour-card.now { background: rgba(0,212,255,0.1); border-color: rgba(0,212,255,0.4); }
+  .hour-time { font-size: 10px; color: var(--text-muted); margin-bottom: 10px; }
+  .hour-card.now .hour-time { color: var(--aurora-1); }
+  .hour-icon { font-size: 22px; margin-bottom: 8px; }
+  .hour-temp { font-family: 'Syne', sans-serif; font-size: 1rem; font-weight: 700; }
+  .hour-rain { font-size: 9px; color: var(--aurora-1); margin-top: 6px; }
+
+  .week-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 12px; margin-bottom: 24px; }
+  .day-card { background: var(--glass); border: 1px solid var(--glass-border); border-radius: 16px; padding: 20px 14px; text-align: center; backdrop-filter: blur(10px); transition: transform 0.2s, background 0.2s; }
+  .day-card:hover { transform: translateY(-3px); background: rgba(0,212,255,0.06); }
+  .day-name { font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-muted); margin-bottom: 12px; }
+  .day-icon { font-size: 28px; margin-bottom: 12px; }
+  .day-temps { display: flex; gap: 8px; justify-content: center; align-items: baseline; }
+  .day-high { font-family: 'Syne', sans-serif; font-size: 1.1rem; font-weight: 700; }
+  .day-low { font-size: 0.85rem; color: var(--text-muted); }
+
+  .extra-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; margin-bottom: 24px; }
+  .extra-card { background: var(--glass); border: 1px solid var(--glass-border); border-radius: 16px; padding: 20px; backdrop-filter: blur(10px); }
+  .extra-title { font-size: 9px; letter-spacing: 2px; text-transform: uppercase; color: var(--text-muted); margin-bottom: 12px; }
+  .extra-value { font-family: 'Syne', sans-serif; font-size: 1.8rem; font-weight: 800; margin-bottom: 4px; }
+  .extra-sub { font-size: 11px; color: var(--text-secondary); }
+
+  /* History panel */
+  .history-section { width: 100%; max-width: 900px; margin-top: 40px; }
+  .history-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .history-table th { text-align: left; padding: 10px 14px; color: var(--text-muted); font-size: 9px; letter-spacing: 2px; text-transform: uppercase; border-bottom: 1px solid var(--glass-border); }
+  .history-table td { padding: 12px 14px; border-bottom: 1px solid rgba(255,255,255,0.04); color: var(--text-secondary); }
+  .history-table tr:hover td { background: rgba(0,212,255,0.04); }
+
+  @media (max-width: 600px) {
+    .search-card { padding: 24px 20px; }
+    .weather-hero { padding: 28px 24px; gap: 24px; }
+    .temperature { font-size: 3.5rem; }
+    .weather-icon-large { font-size: 52px; }
+    .compare-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div class="logo-tag">ML-POWERED FORECAST</div>
+    <h1>WeatherML</h1>
+    <p class="subtitle">// Random Forest prediction engine · Flask + SQLite backend</p>
+  </header>
+
+  <!-- Search -->
+  <div class="search-card">
+    <div class="server-status">
+      <div class="status-dot" id="statusDot"></div>
+      <span id="statusText">Checking Flask server…</span>
+    </div>
+    <div class="input-group">
+      <div class="field" style="flex:2; min-width:200px;">
+        <label>Location</label>
+        <input type="text" id="placeInput" placeholder="e.g. Hyderabad, Mumbai, Delhi…" autocomplete="off" />
+      </div>
+      <div class="field" style="min-width:150px;">
+        <label>Time Period</label>
+        <select id="timeSelect">
+          <option value="now">Right Now</option>
+          <option value="today">Today</option>
+          <option value="tomorrow">Tomorrow</option>
+          <option value="week">This Week</option>
+        </select>
+      </div>
+      <div class="field" style="flex:0;">
+        <label>&nbsp;</label>
+        <button class="btn-predict" id="predictBtn" onclick="fetchWeather()">PREDICT →</button>
+      </div>
+    </div>
+    <div class="loader" id="loader">
+      <div class="loader-dots"><span></span><span></span><span></span></div>
+      RUNNING ML MODEL…
+    </div>
+    <div class="error-msg" id="errorMsg"></div>
+  </div>
+
+  <!-- Result panel -->
+  <div id="result-panel">
+    <div class="location-header">
+      <div class="location-name" id="locationName"></div>
+      <div class="location-meta" id="locationMeta"></div>
+    </div>
+
+    <!-- ML vs Live comparison -->
+    <div class="ml-compare">
+      <div class="ml-compare-header">
+        <div>
+          <div class="ml-title">🤖 ML Model Prediction</div>
+          <div class="ml-subtitle" id="mlDesc">Random Forest Ensemble · scikit-learn</div>
+        </div>
+        <div class="confidence-bar">
+          <div class="confidence-label">Model Confidence</div>
+          <div class="bar-track"><div class="bar-fill" id="confBar"></div></div>
+          <div class="confidence-pct" id="confPct"></div>
+        </div>
+      </div>
+      <div class="compare-grid" id="compareGrid"></div>
+    </div>
+
+    <!-- Main hero (live data) -->
+    <div class="section-title">Live Weather Data</div>
+    <div class="weather-hero">
+      <div class="temp-display">
+        <div class="weather-icon-large" id="heroIcon"></div>
+        <div class="temperature"><span id="heroTemp">--</span><span class="temp-unit">°C</span></div>
+        <div class="weather-condition" id="heroCondition"></div>
+      </div>
+      <div class="weather-stats" id="weatherStats"></div>
+    </div>
+
+    <!-- Hourly -->
+    <div id="hourlySection" style="display:none;">
+      <div class="section-title">Hourly Breakdown</div>
+      <div class="hourly-scroll" id="hourlyScroll"></div>
+    </div>
+
+    <!-- Weekly -->
+    <div id="weekSection" style="display:none;">
+      <div class="section-title">7-Day Outlook</div>
+      <div class="week-grid" id="weekGrid"></div>
+    </div>
+
+    <!-- Extra metrics -->
+    <div class="section-title">Atmospheric Metrics</div>
+    <div class="extra-grid" id="extraGrid"></div>
+  </div>
+
+  <!-- Prediction history -->
+  <div class="history-section" id="historySection" style="display:none;">
+    <div class="section-title">Recent Predictions (from DB)</div>
+    <div style="background:var(--glass);border:1px solid var(--glass-border);border-radius:16px;overflow:hidden;backdrop-filter:blur(10px);">
+      <table class="history-table" id="historyTable">
+        <thead>
+          <tr>
+            <th>City</th><th>Time (UTC)</th><th>ML Temp</th><th>ML Condition</th><th>Rain %</th><th>Confidence</th>
+          </tr>
+        </thead>
+        <tbody id="historyBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const FLASK = "http://127.0.0.1:5000";
+
+const ICONS = {
+  Clear:"☀️", Clouds:"⛅", Rain:"🌧️", Drizzle:"🌦️",
+  Thunderstorm:"⛈️", Snow:"❄️", Mist:"🌫️", Fog:"🌫️",
+  Haze:"🌫️", Smoke:"🌫️", Dust:"🌪️", Windy:"💨",
+  "Partly Cloudy":"⛅", Cloudy:"☁️"
+};
+const DAYS   = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+
+function icon(main) { return ICONS[main] || "🌡️"; }
+function windDir(deg) { return ["N","NE","E","SE","S","SW","W","NW"][Math.round(deg/45)%8]; }
+function fmtTime(ts, offset) {
+  const d = new Date((ts + offset) * 1000);
+  let h = d.getUTCHours(); const ap = h>=12?"PM":"AM"; h = h%12||12;
+  return `${h}:00 ${ap}`;
+}
+
+// ── Server health check ────────────────────────────────────────────────────────
+async function checkServer() {
+  try {
+    const r = await fetch(`${FLASK}/db-stats`, {signal: AbortSignal.timeout(3000)});
+    if (r.ok) {
+      document.getElementById("statusDot").classList.add("online");
+      const d = await r.json();
+      document.getElementById("statusText").textContent =
+        `Flask server online · ${d.training_rows.toLocaleString()} training rows · ${d.total_predictions} predictions logged`;
+      loadHistory();
+    } else { throw new Error(); }
+  } catch {
+    document.getElementById("statusText").textContent =
+      "Flask server offline — run: python app.py";
+  }
+}
+
+// ── Main prediction call ───────────────────────────────────────────────────────
+async function fetchWeather() {
+  const city   = document.getElementById("placeInput").value.trim();
+  const period = document.getElementById("timeSelect").value;
+  if (!city) { showError("Please enter a location."); return; }
+
+  showLoader(true); hideError();
+  document.getElementById("result-panel").classList.remove("show");
+
+  try {
+    const resp = await fetch(`${FLASK}/predict`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ city, period }),
+    });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.error || "Prediction failed");
+    showLoader(false);
+    renderResult(data, period);
+    loadHistory();
+  } catch (e) {
+    showLoader(false);
+    showError(e.message.includes("fetch")
+      ? "Cannot reach Flask server. Run: python app.py"
+      : e.message);
+  }
+}
+
+// ── Render result ──────────────────────────────────────────────────────────────
+function renderResult(data, period) {
+  const live   = data.live;
+  const ml     = data.ml;
+  const offset = data.timezone;
+  const now    = new Date();
+
+  document.getElementById("locationName").textContent =
+    `${data.city}, ${data.country}`;
+  document.getElementById("locationMeta").textContent =
+    `${DAYS[now.getDay()]}, ${now.getDate()} ${MONTHS[now.getMonth()]} ${now.getFullYear()} · lat ${data.coord.lat.toFixed(2)}, lon ${data.coord.lon.toFixed(2)}`;
+
+  // Confidence bar
+  document.getElementById("confPct").textContent = ml.ml_confidence + "%";
+  setTimeout(() => { document.getElementById("confBar").style.width = ml.ml_confidence + "%"; }, 200);
+  document.getElementById("mlDesc").textContent =
+    `Random Forest · ${data.model_info.accuracy}% accuracy · features: ${data.model_info.features.join(", ")}`;
+
+  // ML vs Live comparison
+  document.getElementById("compareGrid").innerHTML = `
+    <div class="compare-item">
+      <div class="compare-label">Temperature</div>
+      <div class="compare-row"><span class="compare-tag">Live</span><span class="compare-val live-val">${live.temperature}°C</span></div>
+      <div class="compare-row"><span class="compare-tag">ML Pred</span><span class="compare-val ml-val">${ml.ml_temperature}°C</span></div>
+    </div>
+    <div class="compare-item">
+      <div class="compare-label">Condition</div>
+      <div class="compare-row"><span class="compare-tag">Live</span><span class="compare-val live-val" style="font-size:0.85rem">${live.condition}</span></div>
+      <div class="compare-row"><span class="compare-tag">ML Pred</span><span class="compare-val ml-val" style="font-size:0.85rem">${ml.ml_condition}</span></div>
+    </div>
+    <div class="compare-item">
+      <div class="compare-label">Rain Probability</div>
+      <div class="compare-row"><span class="compare-tag">ML Pred</span><span class="compare-val ml-val">${ml.ml_rain_prob}%</span></div>
+      <div class="compare-row"><span class="compare-tag">Confidence</span><span class="compare-val live-val">${ml.ml_confidence}%</span></div>
+    </div>
+  `;
+
+  // Hero
+  document.getElementById("heroIcon").textContent = icon(live.condition);
+  document.getElementById("heroTemp").textContent = Math.round(live.temperature);
+  document.getElementById("heroCondition").textContent =
+    live.description.replace(/\b\w/g, c => c.toUpperCase());
+
+  // Stats
+  document.getElementById("weatherStats").innerHTML = `
+    <div class="stat"><div class="stat-icon">🌡️</div><div class="stat-label">Feels Like</div><div class="stat-value">${live.feels_like}°C</div></div>
+    <div class="stat"><div class="stat-icon">💧</div><div class="stat-label">Humidity</div><div class="stat-value">${live.humidity}%</div></div>
+    <div class="stat"><div class="stat-icon">💨</div><div class="stat-label">Wind</div><div class="stat-value">${live.wind_speed} km/h ${windDir(live.wind_deg)}</div></div>
+    <div class="stat"><div class="stat-icon">👁️</div><div class="stat-label">Visibility</div><div class="stat-value">${live.visibility.toFixed(1)} km</div></div>
+    <div class="stat"><div class="stat-icon">🌅</div><div class="stat-label">Sunrise</div><div class="stat-value" style="font-size:1rem">${fmtTime(live.sunrise, offset)}</div></div>
+    <div class="stat"><div class="stat-icon">🌇</div><div class="stat-label">Sunset</div><div class="stat-value" style="font-size:1rem">${fmtTime(live.sunset, offset)}</div></div>
+  `;
+
+  // Hourly
+  if ((period === "now" || period === "today") && data.forecast) {
+    const hourly = data.forecast.slice(0, 40);
+    document.getElementById("hourlyScroll").innerHTML = hourly.map((h, i) => `
+      <div class="hour-card ${i===0?'now':''}">
+        <div class="hour-time">${i===0?'Now':fmtTime(h.dt, offset)}</div>
+        <div class="hour-icon">${icon(h.weather[0].main)}</div>
+        <div class="hour-temp">${Math.round(h.main.temp)}°</div>
+        <div class="hour-rain">${Math.round((h.pop||0)*100)}% rain</div>
+      </div>`).join('');
+    document.getElementById("hourlySection").style.display = "block";
+    document.getElementById("weekSection").style.display = "none";
+  }
+
+  // Weekly
+  if ((period === "week" || period === "tomorrow") && data.forecast) {
+    const daily = {};
+    data.forecast.forEach(item => {
+      const d = new Date(item.dt * 1000);
+      const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+      if (!daily[key]) daily[key] = { temps:[], icons:[], day: DAYS[d.getDay()] };
+      daily[key].temps.push(item.main.temp);
+      daily[key].icons.push(item.weather[0].main);
+    });
+    document.getElementById("weekGrid").innerHTML = Object.values(daily).slice(0,7).map(d => `
+      <div class="day-card">
+        <div class="day-name">${d.day}</div>
+        <div class="day-icon">${icon(d.icons[Math.floor(d.icons.length/2)])}</div>
+        <div class="day-temps">
+          <span class="day-high">${Math.round(Math.max(...d.temps))}°</span>
+          <span class="day-low">${Math.round(Math.min(...d.temps))}°</span>
+        </div>
+      </div>`).join('');
+    document.getElementById("weekSection").style.display = "block";
+    document.getElementById("hourlySection").style.display = "none";
+  }
+
+  // Extra
+  const dew = Math.round(live.temperature - (100 - live.humidity) / 5);
+  document.getElementById("extraGrid").innerHTML = `
+    <div class="extra-card"><div class="extra-title">Pressure</div><div class="extra-value" style="color:var(--aurora-1)">${live.pressure}</div><div class="extra-sub">hPa · ${live.pressure>1013?'High':'Low'} pressure</div></div>
+    <div class="extra-card"><div class="extra-title">Dew Point</div><div class="extra-value" style="color:var(--aurora-2)">${dew}°C</div><div class="extra-sub">Atmospheric moisture</div></div>
+    <div class="extra-card"><div class="extra-title">Cloud Cover</div><div class="extra-value" style="color:var(--text-secondary)">${live.clouds}%</div><div class="extra-sub">${live.clouds<25?'Clear skies':live.clouds<60?'Partly cloudy':'Overcast'}</div></div>
+    <div class="extra-card"><div class="extra-title">Wind Gust</div><div class="extra-value" style="color:var(--warm)">${live.wind_gust||0} km/h</div><div class="extra-sub">Max gust speed</div></div>
+    <div class="extra-card"><div class="extra-title">Rain (1h)</div><div class="extra-value" style="color:#5bc8ff">${(live.rain_1h||0).toFixed(1)} mm</div><div class="extra-sub">Precipitation last hour</div></div>
+    <div class="extra-card"><div class="extra-title">ML Rain Pred</div><div class="extra-value" style="color:var(--aurora-3)">${ml.ml_rain_prob}%</div><div class="extra-sub">Model rain probability</div></div>
+  `;
+
+  document.getElementById("result-panel").classList.add("show");
+}
+
+// ── Load history from DB ───────────────────────────────────────────────────────
+async function loadHistory() {
+  try {
+    const r = await fetch(`${FLASK}/history`);
+    const rows = await r.json();
+    if (!rows.length) return;
+    document.getElementById("historySection").style.display = "block";
+    document.getElementById("historyBody").innerHTML = rows.map(r => `
+      <tr>
+        <td>${r.city}</td>
+        <td>${r.predicted_at.split('.')[0].replace('T',' ')}</td>
+        <td>${r.temperature}°C</td>
+        <td>${r.condition}</td>
+        <td>${r.rain_prob}%</td>
+        <td>${r.confidence}%</td>
+      </tr>`).join('');
+  } catch {}
+}
+
+function showLoader(v) {
+  document.getElementById("loader").className = "loader" + (v?" show":"");
+  document.getElementById("predictBtn").disabled = v;
+}
+function showError(msg) {
+  const el = document.getElementById("errorMsg");
+  el.textContent = "⚠ " + msg; el.className = "error-msg show";
+}
+function hideError() { document.getElementById("errorMsg").className = "error-msg"; }
+
+document.getElementById("placeInput").addEventListener("keydown", e => { if(e.key==="Enter") fetchWeather(); });
+
+// Check server on load
+checkServer();
+</script>
+</body>
+</html>
